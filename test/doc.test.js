@@ -29,6 +29,9 @@ function makeParagraph(text) {
       paragraph.jc = value;
       return true;
     },
+    GetRange(start, end) {
+      return makeRange(paragraph, start, end - start);
+    },
     Search(raw) {
       const ranges = [];
       let from = 0;
@@ -192,6 +195,31 @@ test("collect respects disabled delimiters", () => {
   assert.deepEqual(result.texts, []);
 });
 
+test("convert uses offsets, not stale Search() marks", () => {
+  const paragraph = makeParagraph("Antes $x^2$ e $y^2$ fim.");
+  // ONLYOFFICE answers Search() with stale marks after an edit; the command
+  // must use the character offsets and GetRange() instead.
+  paragraph.Search = () => {
+    throw new Error("Search() must not be used when offsets are available");
+  };
+  const doc = createDocument([paragraph]);
+
+  const plan = [
+    {
+      text: paragraph.text,
+      items: [
+        { raw: "$x^2$", start: 6, sources: ["x^2"], display: false },
+        { raw: "$y^2$", start: 14, sources: ["y^2"], display: false },
+      ],
+    },
+  ];
+
+  const stats = withApi(doc, () => call("convert", plan));
+
+  assert.equal(stats.converted, 2);
+  assert.equal(paragraph.text, "Antes ⟦math⟧ e ⟦math⟧ fim.");
+});
+
 test("convert replaces every occurrence and counts equations", () => {
   const doc = createDocument([
     "Antes $x^2$ e $x^2$ depois.",
@@ -202,11 +230,14 @@ test("convert replaces every occurrence and counts equations", () => {
   const plan = [
     {
       text: "Antes $x^2$ e $x^2$ depois.",
-      items: [{ raw: "$x^2$", sources: ["x^2"], display: false }],
+      items: [
+        { raw: "$x^2$", start: 6, sources: ["x^2"], display: false },
+        { raw: "$x^2$", start: 14, sources: ["x^2"], display: false },
+      ],
     },
     {
       text: "Outra: $$\\frac{a}{b}$$.",
-      items: [{ raw: "$$\\frac{a}{b}$$", sources: ["\\frac{a}{b}"], display: true }],
+      items: [{ raw: "$$\\frac{a}{b}$$", start: 7, sources: ["\\frac{a}{b}"], display: true }],
     },
   ];
 

@@ -117,14 +117,10 @@
 
   function itemsFor(text) {
     var items = [];
-    var seen = Object.create(null);
     Latex.find(text, OPTIONS).forEach(function (match) {
-      if (seen[match.raw]) {
-        return;
-      }
-      seen[match.raw] = true;
       items.push({
         raw: match.raw,
+        start: match.start,
         sources: Latex.candidateSources(match),
         display: match.mode === "display"
       });

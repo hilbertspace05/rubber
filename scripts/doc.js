@@ -35,6 +35,23 @@
     }
     var options = argument || {};
     var doc = Api.GetDocument();
+
+    // The model counts a list label and a math object as one position, while
+    // GetText() can expand them; ask for text without numbering and without
+    // math content so offsets line up with paragraph.GetRange().
+    function plainText(element) {
+      var value = "";
+      try {
+        value = element.GetText({ Numbering: false, Math: false });
+      } catch (e) {
+        try {
+          value = element.GetText();
+        } catch (e2) {
+          value = "";
+        }
+      }
+      return typeof value === "string" ? value : "";
+    }
     var texts = [];
     var truncated = false;
     var limit = 20000;
@@ -91,13 +108,8 @@
           type = "";
         }
         if (type === "paragraph") {
-          var text = "";
-          try {
-            text = element.GetText();
-          } catch (e) {
-            text = "";
-          }
-          if (typeof text !== "string") {
+          var text = plainText(element);
+          if (!text) {
             continue;
           }
           totalChars += text.length;
@@ -156,6 +168,22 @@
     plan = plan || [];
     var doc = Api.GetDocument();
     var stats = { converted: 0, failed: [], paragraphs: 0, skipped: 0 };
+
+    // Keep text offsets aligned with paragraph.GetRange(): the model counts a
+    // list label / math object as a single position.
+    function plainText(element) {
+      var value = "";
+      try {
+        value = element.GetText({ Numbering: false, Math: false });
+      } catch (e) {
+        try {
+          value = element.GetText();
+        } catch (e2) {
+          value = "";
+        }
+      }
+      return typeof value === "string" ? value : "";
+    }
     var pending = [];
     var byId = [];
 
@@ -194,6 +222,7 @@
         }
         items.push({
           raw: String(item.raw),
+          start: typeof item.start === "number" ? item.start : -1,
           sources: sources,
           display: !!item.display
         });
@@ -232,82 +261,176 @@
       }
     }
 
-    function convertItem(paragraph, item) {
-      var guard = 0;
-      while (guard < 500) {
-        var ranges = search(paragraph, item.raw);
-        if (!ranges.length) {
-          return;
-        }
-        var before = ranges.length;
-        try {
-          ranges[0].Select();
-        } catch (e) {
-          /* keep going, AddMathEquation works on the current selection */
-        }
+    function tryRange(paragraph, position, raw) {
+      if (position < 0) {
+        return null;
+      }
+      var range = null;
+      try {
+        range = paragraph.GetRange(position, position + raw.length);
+      } catch (e) {
+        range = null;
+      }
+      if (!range) {
+        return null;
+      }
+      var inside = null;
+      try {
+        inside = typeof range.GetText === "function" ? String(range.GetText()) : null;
+      } catch (e) {
+        inside = null;
+      }
+      if (inside !== null && inside !== raw) {
+        return null;
+      }
+      return range;
+    }
 
-        var inserted = false;
-        for (var s = 0; s < item.sources.length && !inserted; s += 1) {
-          try {
-            inserted = !!doc.AddMathEquation(item.sources[s], "latex");
-          } catch (e) {
-            inserted = false;
-          }
-          if (!inserted) {
-            ranges = search(paragraph, item.raw);
-            if (!ranges.length) {
-              return;
-            }
-            try {
-              ranges[0].Select();
-            } catch (e) {
-              /* ignore */
-            }
-          }
-        }
-
-        if (!inserted) {
-          stats.failed.push(item.raw);
-          return;
-        }
-
-        if (search(paragraph, item.raw).length >= before) {
-          // The text did not change: stop instead of looping forever.
-          stats.failed.push(item.raw);
-          return;
-        }
-        stats.converted += 1;
-        guard += 1;
+    function selectByPosition(paragraph, start, raw) {
+      var text = plainText(paragraph);
+      if (start < 0 || typeof paragraph.GetRange !== "function") {
+        return false;
+      }
+      var range = null;
+      if (text.slice(start, start + raw.length) === raw) {
+        range = tryRange(paragraph, start, raw);
+      }
+      // Some documents (list labels, fields) make GetRange() count a few
+      // positions that GetText() hides. Calibrate around the expected offset.
+      for (var delta = 1; !range && delta <= 8; delta += 1) {
+        range = tryRange(paragraph, start - delta, raw) || tryRange(paragraph, start + delta, raw);
+      }
+      if (!range) {
+        return false;
+      }
+      try {
+        range.Select();
+        return true;
+      } catch (e) {
+        return false;
       }
     }
 
+    /**
+     * Converts one occurrence. Ranges are built from the paragraph text and
+     * the character offset (right to left), because Search() answers with
+     * stale marks once the paragraph has been edited: using them deletes the
+     * text *before* the formula and leaves the raw "$...$" behind.
+     */
+    function convertAt(paragraph, item) {
+      var raw = String(item.raw || "");
+      if (!raw) {
+        return false;
+      }
+      var selected = selectByPosition(paragraph, item.start, raw);
+      if (!selected) {
+        // Fallback for editors without GetRange or stale offsets: use the
+        // last occurrence, which is the closest one to the untouched text.
+        var ranges = search(paragraph, raw);
+        if (!ranges.length) {
+          return false;
+        }
+        try {
+          ranges[ranges.length - 1].Select();
+          selected = true;
+        } catch (e) {
+          selected = false;
+        }
+      }
+      if (!selected) {
+        stats.failed.push(raw);
+        return false;
+      }
+
+      var inserted = false;
+      for (var s = 0; s < item.sources.length && !inserted; s += 1) {
+        try {
+          inserted = !!doc.AddMathEquation(item.sources[s], "latex");
+        } catch (e) {
+          inserted = false;
+        }
+        if (!inserted) {
+          var retry = search(paragraph, raw);
+          if (!retry.length) {
+            break;
+          }
+          try {
+            retry[retry.length - 1].Select();
+          } catch (e) {
+            /* ignore */
+          }
+        }
+      }
+
+      if (!inserted) {
+        stats.failed.push(raw);
+        return false;
+      }
+      stats.converted += 1;
+      return true;
+    }
+
+    /**
+     * Returns a fresh wrapper for the paragraph. Editing a paragraph replaces
+     * its internal content, so the old wrapper answers Search() with stale
+     * positions; converting a second formula with it eats the text before the
+     * formula and leaves the raw "$...$" behind.
+     */
+    function refresh(paragraph) {
+      var id = "";
+      try {
+        id = paragraph.GetInternalId ? String(paragraph.GetInternalId()) : "";
+      } catch (e) {
+        id = "";
+      }
+      if (!id || typeof Api.GetByInternalId !== "function") {
+        return paragraph;
+      }
+      var fresh = null;
+      try {
+        fresh = Api.GetByInternalId(id);
+      } catch (e) {
+        fresh = null;
+      }
+      var type = "";
+      try {
+        type = fresh ? fresh.GetClassType() : "";
+      } catch (e) {
+        type = "";
+      }
+      return fresh && type === "paragraph" ? fresh : paragraph;
+    }
+
     function prepare(paragraph, entry) {
-      // Longest delimiters first: "$$x$$" must not be split by "$x$".
+      // Right to left: an edit only shifts the text after it, so the spans
+      // still to be converted keep their positions. Longest raw first at the
+      // same position ("$$x$$" must not be split by "$x$").
       entry.items.sort(function (a, b) {
+        var aStart = typeof a.start === "number" ? a.start : -1;
+        var bStart = typeof b.start === "number" ? b.start : -1;
+        if (aStart !== bStart) {
+          return bStart - aStart;
+        }
         return b.raw.length - a.raw.length;
       });
 
-      var current = "";
-      try {
-        current = paragraph.GetText();
-      } catch (e) {
-        current = "";
-      }
-      if (
-        entry.items.length &&
-        entry.items[0].display &&
-        typeof current === "string" &&
-        current.trim() === entry.items[0].raw.trim()
-      ) {
-        try {
-          paragraph.SetJc("center");
-        } catch (e) {
-          /* optional */
+      var current = plainText(paragraph);
+      if (typeof current === "string") {
+        var trimmed = current.trim();
+        for (var d = 0; d < entry.items.length; d += 1) {
+          if (entry.items[d].display && entry.items[d].raw.trim() === trimmed) {
+            try {
+              paragraph.SetJc("center");
+            } catch (e) {
+              /* optional */
+            }
+            break;
+          }
         }
       }
 
       for (var k = 0; k < entry.items.length; k += 1) {
-        convertItem(paragraph, entry.items[k]);
+        convertAt(refresh(paragraph), entry.items[k]);
       }
       stats.paragraphs += 1;
     }
@@ -363,13 +486,8 @@
           type = "";
         }
         if (type === "paragraph") {
-          var text = "";
-          try {
-            text = element.GetText();
-          } catch (e) {
-            text = "";
-          }
-          if (typeof text !== "string") {
+          var text = plainText(element);
+          if (!text) {
             continue;
           }
           var matched = takeEntry(text);

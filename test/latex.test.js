@@ -47,6 +47,9 @@ test("unknown environments are ignored", () => {
 
 test("currency is not mistaken for math", () => {
   assert.deepEqual(lats("custa $5 e $6, ou $10,00 no total"), []);
+  // a closed "$1$" is a formula; "$5$6" is still treated as money-ish text
+  assert.deepEqual(lats("dá $1$ para qualquer $x$"), ["1", "x"]);
+  assert.deepEqual(lats("$5$6"), []);
   assert.deepEqual(lats("R$ 5,00 e R$ 7,00"), []);
   assert.deepEqual(lats("$5,$6"), []);
   assert.deepEqual(lats("$ 5 $"), []);
@@ -114,18 +117,34 @@ test("toEditorLatex rewrites commands ONLYOFFICE does not import", () => {
   assert.equal(Latex.toEditorLatex("\\left. x \\right|"), "\\left. x \\right|");
 });
 
+test("toEditorLatex protects words that contain function names", () => {
+  // "carga" contains "arg" and "tank" contains "tan"; the importer splits
+  // them into operators and drops the leading letters unless they are \text.
+  assert.equal(Latex.toEditorLatex("R_{carga}"), "R_{\\text{carga}}");
+  assert.equal(Latex.toEditorLatex("Z_{tank}"), "Z_{\\text{tank}}");
+  assert.equal(Latex.toEditorLatex("\\text{algo}"), "\\text{algo}");
+  assert.equal(Latex.toEditorLatex("\\infty"), "\\infty");
+  assert.equal(Latex.toEditorLatex("V_s"), "V_s");
+  assert.equal(Latex.toEditorLatex("\\operatorname{argmax}_x"), "\\operatorname{\\text{argmax}}_x");
+});
+
 test("toEditorLatex keeps formulas that already work untouched", () => {
   [
     "\\frac{a}{b}",
-    "\\max_{x} f(x)",
-    "\\log_{10} x",
     "R_S \\parallel R_L",
     "\\left|1 + Q^2\\right|^2",
-    "\\text{versus}",
-    "\\operatorname{argmax}_x"
+    "\\text{versus}"
   ].forEach((item) => {
     assert.equal(Latex.toEditorLatex(item), item);
   });
+});
+
+test("toEditorLatex renders function names as upright text", () => {
+  // "\max" and friends become an m:func with an empty argument, which shows
+  // a placeholder box; \mathrm{...} is plain text.
+  assert.equal(Latex.toEditorLatex("P_{\\max}"), "P_{\\text{max}}");
+  assert.equal(Latex.toEditorLatex("\\log_{10} x"), "\\text{log}_{10} x");
+  assert.equal(Latex.toEditorLatex("\\arctan x"), "\\text{arctan} x");
 });
 
 test("formulas from the pass-band document become importer friendly", () => {

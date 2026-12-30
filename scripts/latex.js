@@ -171,7 +171,8 @@
     if (/^[0-9]/.test(text.charAt(close + 1))) {
       return null;
     }
-    if (!LETTER.test(inner) && !MATH_HINT.test(inner)) {
+    // "$1$" is a formula, "$5 e $6" and "$10,00" are money.
+    if (!LETTER.test(inner) && !MATH_HINT.test(inner) && !/^[0-9]+([.,][0-9]+)?$/.test(inner)) {
       return null;
     }
     return makeMatch(text, start, close + 1, inner, "inline", "dollar");
@@ -323,6 +324,21 @@
     ">": "\u205f"
   };
 
+  // Function names the importer turns into an m:func element. Without an
+  // argument (e.g. "P_{\max}") that element shows an empty placeholder box,
+  // so render them as plain upright text instead.
+  var FUNCTIONS = {};
+  (
+    "arcsin asin sin arcsinh asinh sinh arcsec sec asec arcsech asech sech " +
+    "arccos acos cos arccosh acosh cosh arccsc acsc csc arccsch acsch csch " +
+    "arctan atan tan arctanh atanh tanh arccot acot cot arccoth acoth coth " +
+    "arg det exp inf lim min max def dim gcd ker log Pr deg erf hom lg ln sup sgn"
+  )
+    .split(" ")
+    .forEach(function (name) {
+      FUNCTIONS[name] = true;
+    });
+
   // Extensible arrows -> \overset/\underset over the plain arrow.
   var EXTENSIBLE_ARROWS = {
     xrightarrow: "rightarrow",
@@ -335,6 +351,79 @@
     xlongrightarrow: "longrightarrow",
     xlongleftarrow: "longleftarrow"
   };
+
+  function isFunctionWord(word) {
+    for (var name in FUNCTIONS) {
+      if (Object.prototype.hasOwnProperty.call(FUNCTIONS, name) && word.indexOf(name) !== -1) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The importer recognises function names inside words: "R_{carga}" became
+   * "R" with an "arg" operator and lost the "c". Wrap those words in \text{}
+   * (the only construct the importer treats literally).
+   */
+  function protectWords(text) {
+    var out = "";
+    var stack = [];
+    var pendingText = false;
+    var i = 0;
+    while (i < text.length) {
+      var ch = text.charAt(i);
+      if (ch === "\\") {
+        var command = /^\\([A-Za-z]+)/.exec(text.slice(i));
+        if (command) {
+          out += command[0];
+          i += command[0].length;
+          pendingText = command[1] === "text";
+          continue;
+        }
+        out += ch + text.charAt(i + 1);
+        i += 2;
+        continue;
+      }
+      if (ch === "{") {
+        stack.push(pendingText);
+        pendingText = false;
+        out += ch;
+        i += 1;
+        continue;
+      }
+      if (ch === "}") {
+        stack.pop();
+        out += ch;
+        i += 1;
+        continue;
+      }
+      if (/[A-Za-z]/.test(ch)) {
+        var run = /^[A-Za-z]+/.exec(text.slice(i))[0];
+        pendingText = false;
+        var literal = false;
+        for (var s = 0; s < stack.length; s += 1) {
+          if (stack[s]) {
+            literal = true;
+            break;
+          }
+        }
+        if (literal || run.length < 2 || !isFunctionWord(run)) {
+          out += run;
+        } else {
+          out += "\\text{" + run + "}";
+        }
+        i += run.length;
+        continue;
+      }
+      if (pendingText && !/\s/.test(ch)) {
+        pendingText = false;
+      }
+      out += ch;
+      i += 1;
+    }
+    return out;
+  }
 
   function readGroup(text, index) {
     var open = text.charAt(index);
@@ -447,10 +536,15 @@
       out = out.slice(0, dropped.index) + out.slice(group.end);
     }
 
-    // Aliases, dropped commands and spacing.
+    // Aliases, function names, dropped commands and spacing.
     out = out.replace(/\\([A-Za-z]+)/g, function (all, name) {
       if (COMMAND_ALIASES[name]) {
         return "\\" + COMMAND_ALIASES[name];
+      }
+      if (FUNCTIONS[name]) {
+        // \text (not \mathrm): the importer splits "arctan" into "ar" plus a
+        // "tan" operator, which leaves an empty argument placeholder behind.
+        return "\\text{" + name + "}";
       }
       if (DROPPED_COMMANDS[name]) {
         return "";
@@ -470,6 +564,8 @@
     out = out.replace(/\\([%&#$])/g, function (all, name) {
       return name;
     });
+
+    out = protectWords(out);
 
     out = out.replace(/[ \t]{2,}/g, " ").trim();
 

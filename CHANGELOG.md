@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.2
+
+- **Inline corrigido de verdade.** A conversão de várias fórmulas no mesmo parágrafo usava `Search()` depois de editar o parágrafo; as posições ficavam defasadas e o texto ao redor era comido (a fórmula virava `$...$` literal e o parágrafo se partia). Agora o plugin converte por posição (`GetRange`, da direita para a esquerda) usando o texto sem numeração/matemática, com calibração de deslocamento, e o texto do documento fica intacto (validado nas 772 fórmulas do documento de exemplo: 0 diferenças).
+- `\max`, `\log`, `\arctan` etc. agora viram `\text{...}` (o `\mathrm` fazia o importador reconhecer `tan`/`max` como operador e deixar uma caixa vazia).
+- Palavras que contêm nomes de função (`carga` tem `arg`, `tank` tem `tan`) são protegidas com `\text{}`; antes viravam operador e perdiam letras (`R_{carga}` → “Rarga”).
+- `$1$` é reconhecido como fórmula (antes era confundido com dinheiro).
+
 ## 2.0.1
 
 - **Fórmulas convertidas sem texto literal.** O importador de LaTeX do ONLYOFFICE não conhece `\dfrac`, `\tfrac`, `\qquad`, `\boxed`, `\checkmark`, `\xrightarrow`, `\bigg…` nem `\displaystyle`; esses comandos apareciam dentro da equação como texto. Eles agora são reescritos para a forma equivalente aceita pelo editor (`\frac`, `\quad\quad`, `\rect`, `✓`, `\overset`, `\underset`, espaços nativos).

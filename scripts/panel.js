@@ -510,14 +510,13 @@
     var plan = [];
     scan.texts.forEach(function (text) {
       var items = [];
-      var seen = Object.create(null);
       Latex.find(text, scan.options).forEach(function (match) {
-        if (state.excluded[match.raw] || seen[match.raw]) {
+        if (state.excluded[match.raw]) {
           return;
         }
-        seen[match.raw] = true;
         items.push({
           raw: match.raw,
+          start: match.start,
           sources: Latex.candidateSources(match),
           display: match.mode === "display"
         });
