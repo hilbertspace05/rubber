@@ -1,4 +1,33 @@
+# --- Dependências ---
 node_modules/
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# --- Build / empacotamento ---
 dist/
+*.plugin
+*.zip
+
+# --- Artefatos de desenvolvimento ---
 dev/.panel.png
 dev/.store.svg
+dev/out/
+*.tmp
+*.log
+
+# --- Sistema operacional ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Editores / IDE ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- Ambiente ---
+.env
+.env.*
