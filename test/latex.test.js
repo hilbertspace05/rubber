@@ -36,9 +36,9 @@ test("environments", () => {
   const [match] = Latex.find(align);
   assert.equal(match.mode, "display");
   assert.equal(match.environment, "align");
-  assert.equal(match.latex, "a = b \\\\ c = d");
-  assert.equal(match.latexAlt, align);
-  assert.equal(match.previewLatex, "\\begin{aligned}a &= b \\\\ c &= d\\end{aligned}");
+  assert.equal(match.latex, "\\begin{aligned}a &= b \\\\ c &= d\\end{aligned}");
+  assert.equal(match.latexAlt, "a = b \\\\ c = d");
+  assert.equal(match.previewLatex, match.latex);
 });
 
 test("unknown environments are ignored", () => {
@@ -87,8 +87,57 @@ test("braces, subscripts and unicode letters", () => {
   assert.deepEqual(lats("$π$"), ["π"]);
 });
 
-test("candidateSources offers a fallback for block environments", () => {
+test("candidateSources wraps align in an environment ONLYOFFICE accepts", () => {
   const raw = "\\begin{align}a &= b\\end{align}";
   const [match] = Latex.find(raw);
-  assert.deepEqual(Latex.candidateSources(match), ["a = b", raw]);
+  assert.deepEqual(Latex.candidateSources(match), [
+    "\\begin{aligned}a &= b\\end{aligned}",
+    "a = b"
+  ]);
+});
+
+test("toEditorLatex rewrites commands ONLYOFFICE does not import", () => {
+  assert.equal(Latex.toEditorLatex("\\dfrac{a}{b}"), "\\frac{a}{b}");
+  assert.equal(Latex.toEditorLatex("\\tfrac{a}{b}"), "\\frac{a}{b}");
+  assert.equal(Latex.toEditorLatex("a \\qquad b"), "a \\quad\\quad b");
+  assert.equal(Latex.toEditorLatex("\\boxed{x}"), "\\rect{x}");
+  assert.equal(Latex.toEditorLatex("\\checkmark"), "\u2713");
+  assert.equal(
+    Latex.toEditorLatex("a \\xrightarrow[Y]{Z} b"),
+    "a \\underset{Y}{\\overset{Z}{\\rightarrow}} b"
+  );
+  assert.equal(Latex.toEditorLatex("a \\xrightarrow{Z} b"), "a \\overset{Z}{\\rightarrow} b");
+  assert.equal(Latex.toEditorLatex("\\bigg|_{dB}"), "|_{dB}");
+  assert.equal(Latex.toEditorLatex("\\displaystyle \\frac{a}{b}"), "\\frac{a}{b}");
+  assert.equal(Latex.toEditorLatex("100\\%"), "100%");
+  assert.equal(Latex.toEditorLatex("a \\; b"), "a \u2005 b");
+  assert.equal(Latex.toEditorLatex("\\left. x \\right|"), "\\left. x \\right|");
+});
+
+test("toEditorLatex keeps formulas that already work untouched", () => {
+  [
+    "\\frac{a}{b}",
+    "\\max_{x} f(x)",
+    "\\log_{10} x",
+    "R_S \\parallel R_L",
+    "\\left|1 + Q^2\\right|^2",
+    "\\text{versus}",
+    "\\operatorname{argmax}_x"
+  ].forEach((item) => {
+    assert.equal(Latex.toEditorLatex(item), item);
+  });
+});
+
+test("formulas from the pass-band document become importer friendly", () => {
+  const samples = [
+    "\\frac{P}{P_{\\max}} = \\frac{1}{1 + Q^2\\left(\\dfrac{f}{f_0} - \\dfrac{f_0}{f}\\right)^2}",
+    "Q = \\frac{R}{\\omega_0 L}, \\qquad R = R_S \\parallel R_L, \\qquad \\omega_0 = \\frac{1}{\\sqrt{LC}}",
+    "\\boxed{\\Delta f_{3dB} = f_+ - f_- = \\frac{f_0}{Q}}",
+    "\\frac{P}{P_{\\max}}\\bigg|_{dB} = -10\\log_{10}\\left[1 + Q^2\\left(\\frac{f}{f_0} - \\frac{f_0}{f}\\right)^2\\right]",
+    "\\mathbf{V} = \\frac{\\mathbf{V_s}}{1 + R_S/R_L + R_S Y} \\xrightarrow{Y\\to\\infty} 0"
+  ];
+  samples.forEach((item) => {
+    const source = Latex.toEditorLatex(item);
+    assert.doesNotMatch(source, /\\(dfrac|tfrac|qquad|boxed|bigg|xrightarrow)\b/);
+  });
 });

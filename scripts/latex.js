@@ -214,15 +214,270 @@
       return makeMatch(text, start, end, inner.trim(), "display", "environment", { environment: env });
     }
 
-    // align/gather/... keep the body without the alignment tabs. The raw
-    // environment is offered as a fallback for editors that accept it.
+    // ONLYOFFICE understands "aligned"/"gathered" but not the top level
+    // "align"/"gather" environments. The body keeps "&" and "\\", which the
+    // wrapped form uses for alignment.
+    var wrapper = BLOCK_WRAPPERS[env] || "aligned";
+    var wrapped = "\\begin{" + wrapper + "}" + inner + "\\end{" + wrapper + "}";
     var body = inner.replace(/[ \t]*&[ \t]*/g, " ").replace(/[ \t]+\n/g, "\n").trim();
-    var preview = "\\begin{aligned}" + inner + "\\end{aligned}";
-    return makeMatch(text, start, end, body, "display", "environment", {
+    return makeMatch(text, start, end, wrapped, "display", "environment", {
       environment: env,
-      latexAlt: text.slice(start, end),
-      previewLatex: preview
+      latexAlt: body,
+      previewLatex: wrapped
     });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * ONLYOFFICE's LaTeX importer (AddMathEquation) is narrower than       *
+   * KaTeX: a few common commands are unknown and are inserted as literal *
+   * "\command" text. toEditorLatex() rewrites those commands to the form *
+   * the importer does understand.                                        *
+   * ------------------------------------------------------------------ */
+
+  // Environments accepted by AddMathEquation -> wrapper we can use.
+  var BLOCK_WRAPPERS = {
+    align: "aligned",
+    "align*": "aligned",
+    aligned: "aligned",
+    alignedat: "aligned",
+    flalign: "aligned",
+    "flalign*": "aligned",
+    split: "aligned",
+    multline: "aligned",
+    "multline*": "aligned",
+    eqnarray: "aligned",
+    "eqnarray*": "aligned",
+    gather: "gathered",
+    "gather*": "gathered",
+    gathered: "gathered"
+  };
+
+  var ENV_ALIASES = {
+    align: "aligned",
+    "align*": "aligned",
+    alignedat: "aligned",
+    flalign: "aligned",
+    "flalign*": "aligned",
+    split: "aligned",
+    multline: "aligned",
+    "multline*": "aligned",
+    eqnarray: "aligned",
+    "eqnarray*": "aligned",
+    gather: "gathered",
+    "gather*": "gathered"
+  };
+
+  // "\dfrac" -> "\frac" and friends.
+  var COMMAND_ALIASES = {
+    dfrac: "frac",
+    tfrac: "frac",
+    boxed: "rect",
+    middle: "mid",
+    stackrel: "overset"
+  };
+
+  // Commands the importer renders as literal text; dropping them keeps the
+  // content readable.
+  var DROPPED_COMMANDS = {
+    displaystyle: true,
+    textstyle: true,
+    scriptstyle: true,
+    scriptscriptstyle: true,
+    nonumber: true,
+    notag: true,
+    hline: true,
+    big: true,
+    Big: true,
+    bigg: true,
+    Bigg: true,
+    bigl: true,
+    bigr: true,
+    Bigl: true,
+    Bigr: true,
+    biggl: true,
+    biggr: true,
+    Biggl: true,
+    Biggr: true,
+    bigm: true,
+    Bigm: true,
+    biggm: true,
+    Biggm: true
+  };
+
+  // Spacing commands -> the spacing characters the importer accepts.
+  // (Its "\thinspace"/"\ensp"… aliases loop forever, so use raw spaces.)
+  var SPACING = {
+    ",": "\u2009",
+    thinspace: "\u2009",
+    ":": "\u205f",
+    medspace: "\u205f",
+    ";": "\u2005",
+    thickspace: "\u2005",
+    "!": "",
+    negthinspace: "",
+    negmedspace: "",
+    enskip: "\u2002",
+    enspace: "\u2002",
+    qquad: "\\quad\\quad",
+    hfill: " ",
+    ">": "\u205f"
+  };
+
+  // Extensible arrows -> \overset/\underset over the plain arrow.
+  var EXTENSIBLE_ARROWS = {
+    xrightarrow: "rightarrow",
+    xleftarrow: "leftarrow",
+    xleftrightarrow: "leftrightarrow",
+    xRightarrow: "Rightarrow",
+    xLeftarrow: "Leftarrow",
+    xLeftrightarrow: "Leftrightarrow",
+    xmapsto: "mapsto",
+    xlongrightarrow: "longrightarrow",
+    xlongleftarrow: "longleftarrow"
+  };
+
+  function readGroup(text, index) {
+    var open = text.charAt(index);
+    if (open !== "{" && open !== "[") {
+      return null;
+    }
+    var close = open === "{" ? "}" : "]";
+    var depth = 0;
+    for (var i = index; i < text.length; i += 1) {
+      var ch = text.charAt(i);
+      if (ch === "\\") {
+        i += 1;
+        continue;
+      }
+      if (ch === open) {
+        depth += 1;
+      } else if (ch === close) {
+        depth -= 1;
+        if (depth === 0) {
+          return { value: text.slice(index + 1, i), end: i + 1 };
+        }
+      }
+    }
+    return null;
+  }
+
+  function replaceExtensibleArrows(text) {
+    var out = "";
+    var i = 0;
+    while (i < text.length) {
+      if (text.charAt(i) === "\\") {
+        var head = /^\\(x[A-Za-z]*arrow)/.exec(text.slice(i));
+        if (head && EXTENSIBLE_ARROWS[head[1]]) {
+          var j = i + head[0].length;
+          var below = null;
+          var above = null;
+          var group;
+          while (j < text.length && /\s/.test(text.charAt(j))) {
+            j += 1;
+          }
+          if (text.charAt(j) === "[") {
+            group = readGroup(text, j);
+            if (group) {
+              below = group.value;
+              j = group.end;
+            }
+          }
+          while (j < text.length && /\s/.test(text.charAt(j))) {
+            j += 1;
+          }
+          if (text.charAt(j) === "{") {
+            group = readGroup(text, j);
+            if (group) {
+              above = group.value;
+              j = group.end;
+            }
+          }
+          var base = "\\" + EXTENSIBLE_ARROWS[head[1]];
+          var replacement = base;
+          if (above !== null && below !== null) {
+            replacement = "\\underset{" + below + "}{\\overset{" + above + "}{" + base + "}}";
+          } else if (above !== null) {
+            replacement = "\\overset{" + above + "}{" + base + "}";
+          }
+          out += replacement;
+          i = j;
+          continue;
+        }
+        if (head) {
+          // x*arrow we do not know: keep the plain arrow instead of failing.
+          out += "\\rightarrow";
+          i += head[0].length;
+          continue;
+        }
+      }
+      out += text.charAt(i);
+      i += 1;
+    }
+    return out;
+  }
+
+  /**
+   * Rewrites LaTeX so ONLYOFFICE's importer shows the formula instead of
+   * literal "\command" text. KaTeX previews keep using the original source.
+   */
+  function toEditorLatex(latex) {
+    var out = String(latex === undefined || latex === null ? "" : latex);
+    if (!out) {
+      return "";
+    }
+
+    out = replaceExtensibleArrows(out);
+
+    // \begin{align} -> \begin{aligned}, etc.
+    out = out.replace(/\\(begin|end)\{([A-Za-z]+\*?)\}/g, function (all, side, name) {
+      var alias = ENV_ALIASES[name];
+      return alias ? "\\" + side + "{" + alias + "}" : all;
+    });
+
+    // Drop metadata commands together with their argument.
+    var guard = 0;
+    var dropped;
+    while ((dropped = /\\(tag|label|hspace|vspace|cline)\s*\{/g.exec(out)) && guard < 200) {
+      guard += 1;
+      var at = dropped.index + dropped[0].length - 1;
+      var group = readGroup(out, at);
+      if (!group) {
+        break;
+      }
+      out = out.slice(0, dropped.index) + out.slice(group.end);
+    }
+
+    // Aliases, dropped commands and spacing.
+    out = out.replace(/\\([A-Za-z]+)/g, function (all, name) {
+      if (COMMAND_ALIASES[name]) {
+        return "\\" + COMMAND_ALIASES[name];
+      }
+      if (DROPPED_COMMANDS[name]) {
+        return "";
+      }
+      if (SPACING[name] !== undefined) {
+        return SPACING[name];
+      }
+      return all;
+    });
+
+    // Punctuation spacing commands use a single non letter.
+    out = out.replace(/\\([,;:!>])/g, function (all, name) {
+      return SPACING[name];
+    });
+
+    out = out.replace(/\\checkmark\b/g, "\u2713");
+    out = out.replace(/\\([%&#$])/g, function (all, name) {
+      return name;
+    });
+
+    out = out.replace(/[ \t]{2,}/g, " ").trim();
+
+    // A bare "\\" outside an environment is literal text for the importer.
+    if (out.indexOf("\\\\") !== -1 && out.indexOf("\\begin{") === -1) {
+      out = "\\begin{aligned}" + out + "\\end{aligned}";
+    }
+    return out;
   }
 
   /**
@@ -291,11 +546,15 @@
    */
   function candidateSources(match) {
     var list = [];
-    if (match && match.latex) {
-      list.push(match.latex);
+    function add(latex) {
+      var source = toEditorLatex(latex);
+      if (source && list.indexOf(source) === -1) {
+        list.push(source);
+      }
     }
-    if (match && match.latexAlt && list.indexOf(match.latexAlt) === -1) {
-      list.push(match.latexAlt);
+    if (match) {
+      add(match.latex);
+      add(match.latexAlt);
     }
     return list;
   }
@@ -303,6 +562,7 @@
   return {
     find: find,
     candidateSources: candidateSources,
+    toEditorLatex: toEditorLatex,
     normalize: normalize,
     defaults: DEFAULTS
   };
