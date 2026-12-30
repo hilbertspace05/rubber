@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.3
+
+- Corrige relações que o importador quebrava no meio: `\lesssim` virava “≤sssim” (ele casa o prefixo `\le`), `\supset` virava “sup set”, `\leqslant` virava “≤slant” etc. Esses comandos agora são enviados como o símbolo Unicode equivalente (`≲`, `⊃`, `⩽`…), que o editor aceita literalmente.
+- Cobre também `\gtrsim`, `\lessapprox`, `\lessgtr`, `\lesseqgtr`, `\lessdot`, `\precsim`, `\precapprox`, `\subsetneq`, `\nleq`, `\triangleq`, `\implies`, `\iff`, `\land`, `\lor`, `\varnothing`, `\smallsetminus`, `\lVert`/`\rVert` e variantes.
+- Testes de regressão para esses símbolos.
+
 ## 2.0.2
 
 - **Inline corrigido de verdade.** A conversão de várias fórmulas no mesmo parágrafo usava `Search()` depois de editar o parágrafo; as posições ficavam defasadas e o texto ao redor era comido (a fórmula virava `$...$` literal e o parágrafo se partia). Agora o plugin converte por posição (`GetRange`, da direita para a esquerda) usando o texto sem numeração/matemática, com calibração de deslocamento, e o texto do documento fica intacto (validado nas 772 fórmulas do documento de exemplo: 0 diferenças).

@@ -128,6 +128,15 @@ test("toEditorLatex protects words that contain function names", () => {
   assert.equal(Latex.toEditorLatex("\\operatorname{argmax}_x"), "\\operatorname{\\text{argmax}}_x");
 });
 
+test("symbols split by the importer are sent as Unicode", () => {
+  // "\lesssim" was imported as "≤" + "sssim", "\supset" as "sup" + "set".
+  assert.equal(Latex.toEditorLatex("\\lesssim"), "≲");
+  assert.equal(Latex.toEditorLatex("\\gtrsim"), "≳");
+  assert.equal(Latex.toEditorLatex("\\supset"), "⊃");
+  assert.equal(Latex.toEditorLatex("\\implies"), "⟹");
+  assert.equal(Latex.toEditorLatex("\\land"), "∧");
+});
+
 test("toEditorLatex keeps formulas that already work untouched", () => {
   [
     "\\frac{a}{b}",

@@ -339,6 +339,51 @@
       FUNCTIONS[name] = true;
     });
 
+  // Symbols the importer either rejects or splits on a shorter prefix
+  // ("\lesssim" became "≤sssim", "\supset" became "sup set"). A raw Unicode
+  // character is always taken literally, so use those instead.
+  var SYMBOLS = {
+    lesssim: "\u2272",
+    gtrsim: "\u2273",
+    leqslant: "\u2a7d",
+    geqslant: "\u2a7e",
+    lessapprox: "\u2a85",
+    gtrapprox: "\u2a86",
+    lessgtr: "\u2276",
+    gtrless: "\u2277",
+    lesseqgtr: "\u22da",
+    gtreqless: "\u22db",
+    lessdot: "\u22d6",
+    gtrdot: "\u22d7",
+    precsim: "\u227e",
+    succsim: "\u227f",
+    precapprox: "\u2ab7",
+    succapprox: "\u2ab8",
+    subsetneq: "\u228a",
+    supsetneq: "\u228b",
+    supset: "\u2283",
+    supseteq: "\u2287",
+    nleq: "\u2270",
+    ngeq: "\u2271",
+    nless: "\u226e",
+    ngtr: "\u226f",
+    nleqslant: "\u2a87",
+    ngeqslant: "\u2a88",
+    triangleq: "\u225c",
+    implies: "\u27f9",
+    impliedby: "\u27f8",
+    iff: "\u27fa",
+    land: "\u2227",
+    lor: "\u2228",
+    varnothing: "\u2205",
+    smallsetminus: "\u2216",
+    setminus: "\u2216",
+    lVert: "\u2016",
+    rVert: "\u2016",
+    Vert: "\u2016",
+    vert: "|"
+  };
+
   // Extensible arrows -> \overset/\underset over the plain arrow.
   var EXTENSIBLE_ARROWS = {
     xrightarrow: "rightarrow",
@@ -538,6 +583,9 @@
 
     // Aliases, function names, dropped commands and spacing.
     out = out.replace(/\\([A-Za-z]+)/g, function (all, name) {
+      if (SYMBOLS[name] !== undefined) {
+        return SYMBOLS[name];
+      }
       if (COMMAND_ALIASES[name]) {
         return "\\" + COMMAND_ALIASES[name];
       }

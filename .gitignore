@@ -17,6 +17,7 @@ dev/out/
 *.log
 
 # --- Sistema operacional ---
+.~lock.*#
 .DS_Store
 Thumbs.db
 desktop.ini
