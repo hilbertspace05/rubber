@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>rubber</title>
+
+    <link rel="icon" href="../resources/light/icon.png" />
+    <link rel="stylesheet" href="../vendor/katex/katex.min.css" />
+    <link rel="stylesheet" href="../styles/panel.css" />
+
+    <script src="../scripts/sdk-loader.js"></script>
+  </head>
+
+  <body>
+    <div class="app">
+      <div class="progress" aria-hidden="true"></div>
+
+      <header class="app-header">
+        <div class="brand-mark" aria-hidden="true">Σ</div>
+        <div class="brand-text">
+          <div class="brand-title" data-i18n="app.name">rubber</div>
+          <div class="brand-sub" data-i18n="app.tagline">LaTeX notation in ONLYOFFICE</div>
+        </div>
+        <span class="version">v2.0.0</span>
+      </header>
+
+      <nav class="tabs" role="tablist">
+        <button
+          class="tab is-active"
+          id="tab-insert"
+          role="tab"
+          data-tab="insert"
+          aria-selected="true"
+          aria-controls="panel-insert"
+          data-i18n="tab.insert"
+        >
+          Insert
+        </button>
+        <button
+          class="tab"
+          id="tab-document"
+          role="tab"
+          data-tab="document"
+          aria-selected="false"
+          aria-controls="panel-document"
+          data-i18n="tab.document"
+        >
+          Document
+        </button>
+        <button
+          class="tab"
+          id="tab-style"
+          role="tab"
+          data-tab="style"
+          aria-selected="false"
+          aria-controls="panel-style"
+          data-i18n="tab.style"
+        >
+          Style
+        </button>
+      </nav>
+
+      <main class="content">
+        <!-- ------------------------------------------------------ -->
+        <!-- Insert                                                 -->
+        <!-- ------------------------------------------------------ -->
+        <section class="panel is-active" id="panel-insert" role="tabpanel" aria-labelledby="tab-insert">
+          <label class="field-label" for="latexInput" data-i18n="insert.label">LaTeX expression</label>
+          <textarea
+            id="latexInput"
+            class="code"
+            spellcheck="false"
+            autocapitalize="off"
+            autocomplete="off"
+            placeholder="\frac{-b \pm \sqrt{b^2 - 4ac}}{2a}"
+          ></textarea>
+
+          <div
+            class="segmented"
+            id="modeSwitch"
+            role="group"
+            data-i18n-aria-label="insert.modeLabel"
+            aria-label="Equation mode"
+          >
+            <button type="button" data-mode="inline" class="is-active" data-i18n="insert.modeInline">Inline</button>
+            <button type="button" data-mode="display" data-i18n="insert.modeDisplay">Display</button>
+          </div>
+
+          <div class="preview">
+            <div class="preview-head">
+              <span data-i18n="insert.preview">Preview</span>
+              <span class="pill" id="previewState">KaTeX</span>
+            </div>
+            <div class="preview-body" id="preview"></div>
+          </div>
+
+          <div class="field-label" data-i18n="insert.samples">Examples</div>
+          <div class="chips" id="samples">
+            <button
+              type="button"
+              class="chip"
+              data-latex="\frac{-b \pm \sqrt{b^2 - 4ac}}{2a}"
+              data-i18n="sample.quadratic"
+            >
+              Quadratic
+            </button>
+            <button type="button" class="chip" data-latex="\int_0^1 x^2\,dx = \frac{1}{3}" data-i18n="sample.integral">
+              Integral
+            </button>
+            <button
+              type="button"
+              class="chip"
+              data-latex="\sum_{n=1}^{\infty} \frac{1}{n^2} = \frac{\pi^2}{6}"
+              data-i18n="sample.series"
+            >
+              Series
+            </button>
+            <button
+              type="button"
+              class="chip"
+              data-latex="\begin{pmatrix} a & b \\ c & d \end{pmatrix}"
+              data-i18n="sample.matrix"
+            >
+              Matrix
+            </button>
+          </div>
+
+          <button type="button" class="btn primary" id="btnInsert" data-i18n="insert.insert">
+            Insert into document
+          </button>
+          <div class="btn-row">
+            <button type="button" class="btn" id="btnFromSelection" data-i18n="insert.useSelection">
+              Use selection
+            </button>
+            <button type="button" class="btn ghost auto" id="btnClear" data-i18n="insert.clear">Clear</button>
+          </div>
+          <p class="hint" data-i18n="insert.tip">
+            Tip: Ctrl+Enter inserts the equation without leaving the field.
+          </p>
+        </section>
+
+        <!-- ------------------------------------------------------ -->
+        <!-- Document                                               -->
+        <!-- ------------------------------------------------------ -->
+        <section class="panel" id="panel-document" role="tabpanel" aria-labelledby="tab-document">
+          <h2 class="field-label" data-i18n="doc.title">Convert to equations</h2>
+          <p class="lead" data-i18n="doc.lead">
+            Finds LaTeX written in the text and replaces it with native, editable equations.
+          </p>
+
+          <div class="card">
+            <div class="card-title" data-i18n="doc.delimiters">Recognised delimiters</div>
+            <div class="checks">
+              <label class="check">
+                <input type="checkbox" id="optDollar" checked />
+                <code>$...$</code>
+                <span class="hint" data-i18n="doc.inlineDollarHint">inline</span>
+              </label>
+              <label class="check">
+                <input type="checkbox" id="optDouble" checked />
+                <code>$$...$$</code>
+                <span class="hint" data-i18n="doc.displayDollarHint">display</span>
+              </label>
+              <label class="check">
+                <input type="checkbox" id="optParen" checked />
+                <code>\(...\)</code>
+                <code>\[...\]</code>
+              </label>
+              <label class="check">
+                <input type="checkbox" id="optEnv" checked />
+                <code>\begin{…}</code>
+                <span class="hint" data-i18n="doc.envHint">equation, align, gather…</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="btn primary" id="btnConvert" data-i18n="doc.convert">Convert all</button>
+            <button type="button" class="btn" id="btnAnalyze" data-i18n="doc.analyze">Analyse document</button>
+          </div>
+          <button type="button" class="btn ghost" id="btnConvertSelection" data-i18n="doc.convertSelection">
+            Convert selection
+          </button>
+
+          <div class="summary" id="scanSummary" hidden></div>
+          <p class="hint" id="checkHint" data-i18n="doc.checkHint" hidden>
+            Uncheck a formula to keep it as text.
+          </p>
+          <div class="results" id="results"></div>
+          <div class="empty" id="resultsEmpty">
+            <strong id="resultsEmptyTitle" data-i18n="doc.nothing">No LaTeX notation found.</strong>
+            <span id="resultsEmptyText" data-i18n="doc.nothingHint"
+              >Write formulas such as $E = mc^2$ or $$\int_0^1 x\,dx$$ in the text.</span
+            >
+          </div>
+
+          <p class="hint" id="undoHint" data-i18n="doc.undo">Ctrl+Z undoes the whole conversion at once.</p>
+
+          <details class="help">
+            <summary data-i18n="doc.helpTitle">How it works</summary>
+            <p data-i18n-html="doc.helpBody">
+              Formulas wrapped in <code>$...$</code>, <code>$$...$$</code>, <code>\(...\)</code>,
+              <code>\[...\]</code> or inside environments such as <code>\begin{equation}</code> become native
+              ONLYOFFICE equations.
+            </p>
+          </details>
+        </section>
+
+        <!-- ------------------------------------------------------ -->
+        <!-- Style                                                  -->
+        <!-- ------------------------------------------------------ -->
+        <section class="panel" id="panel-style" role="tabpanel" aria-labelledby="tab-style">
+          <h2 class="field-label" data-i18n="style.title">LaTeX source look</h2>
+          <p class="lead" data-i18n="style.lead">
+            Keeps the notation in the text and gives it a LaTeX source look — without converting it to an equation.
+          </p>
+
+          <div class="grid2">
+            <div class="field">
+              <label for="styleFont" data-i18n="style.font">Font</label>
+              <select id="styleFont">
+                <option value="Latin Modern Mono">Latin Modern Mono</option>
+                <option value="Courier New">Courier New</option>
+                <option value="Consolas">Consolas</option>
+                <option value="DejaVu Sans Mono">DejaVu Sans Mono</option>
+                <option value="JetBrains Mono">JetBrains Mono</option>
+                <option value="Lucida Console">Lucida Console</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="styleSize" data-i18n="style.size">Size</label>
+              <select id="styleSize">
+                <option value="" data-i18n="style.keep">Keep</option>
+                <option value="9">9 pt</option>
+                <option value="10">10 pt</option>
+                <option value="11">11 pt</option>
+                <option value="12" selected>12 pt</option>
+                <option value="13">13 pt</option>
+                <option value="14">14 pt</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid2">
+            <div class="field">
+              <label for="styleColor" data-i18n="style.color">Text colour</label>
+              <input type="color" id="styleColor" value="#1F4378" />
+            </div>
+            <div class="field">
+              <label for="styleHighlight" data-i18n="style.highlight">Highlight</label>
+              <select id="styleHighlight">
+                <option value="none" data-i18n="style.none">None</option>
+                <option value="lightGray" selected data-i18n="style.hlLightGray">Light gray</option>
+                <option value="yellow" data-i18n="style.hlYellow">Yellow</option>
+                <option value="cyan" data-i18n="style.hlCyan">Cyan</option>
+                <option value="green" data-i18n="style.hlGreen">Green</option>
+                <option value="magenta" data-i18n="style.hlMagenta">Magenta</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-label" data-i18n="style.previewNote">Source preview</div>
+          <div class="code-sample">
+            <code id="styleSampleCode">$\int_0^1 x^2\,dx = \frac{1}{3}$</code>
+          </div>
+
+          <button type="button" class="btn primary" id="btnStyle" data-i18n="style.apply">Style LaTeX source</button>
+          <p class="hint" data-i18n="style.hint">
+            The text is not changed; the style is applied to the notation found in the document.
+          </p>
+        </section>
+      </main>
+
+      <div class="status" id="status" data-kind="info" role="status" aria-live="polite">Ready.</div>
+    </div>
+
+    <script src="../vendor/katex/katex.min.js"></script>
+    <script src="../scripts/i18n.js"></script>
+    <script src="../scripts/latex.js"></script>
+    <script src="../scripts/doc.js"></script>
+    <script src="../scripts/panel.js"></script>
+  </body>
+</html>

@@ -1,0 +1,95 @@
+{
+  "name": "rubber (painel)",
+  "nameLocale": {
+    "pt-BR": "rubber (painel)",
+    "en": "rubber (panel)",
+    "es": "rubber (panel)"
+  },
+  "guid": "asc.{8A1F4C2E-6B7D-4E93-A5C1-2D9F0B3E6A47}",
+  "version": "2.0.0",
+  "minVersion": "8.2.0",
+  "offered": "rubber",
+  "baseUrl": "",
+  "variations": [
+    {
+      "description": "Painel manual do rubber: pré-visualização, análise do documento, conversão sob demanda e estilo do código LaTeX. Instale esta versão OU a versão automática, não as duas.",
+      "descriptionLocale": {
+        "pt-BR": "Painel manual do rubber: pré-visualização, análise do documento, conversão sob demanda e estilo do código LaTeX. Instale esta versão OU a versão automática, não as duas.",
+        "en": "Manual rubber panel: preview, document analysis, on-demand conversion and LaTeX source styling. Install this version OR the automatic one, not both.",
+        "es": "Panel manual de rubber: vista previa, análisis del documento, conversión bajo demanda y estilo del código LaTeX. Instala esta versión O la automática, no ambas."
+      },
+      "url": "index.html",
+      "icons": [
+        "resources/light/icon.png",
+        "resources/light/icon@2x.png"
+      ],
+      "icons2": [
+        {
+          "style": "light",
+          "100%": {
+            "normal": "resources/light/icon.png"
+          },
+          "125%": {
+            "normal": "resources/light/icon@1.25x.png"
+          },
+          "150%": {
+            "normal": "resources/light/icon@1.5x.png"
+          },
+          "175%": {
+            "normal": "resources/light/icon@1.75x.png"
+          },
+          "200%": {
+            "normal": "resources/light/icon@2x.png"
+          }
+        },
+        {
+          "style": "dark",
+          "100%": {
+            "normal": "resources/dark/icon.png"
+          },
+          "125%": {
+            "normal": "resources/dark/icon@1.25x.png"
+          },
+          "150%": {
+            "normal": "resources/dark/icon@1.5x.png"
+          },
+          "175%": {
+            "normal": "resources/dark/icon@1.75x.png"
+          },
+          "200%": {
+            "normal": "resources/dark/icon@2x.png"
+          }
+        }
+      ],
+      "isViewer": false,
+      "EditorsSupport": [
+        "word"
+      ],
+      "isVisual": true,
+      "isModal": false,
+      "isInsideMode": true,
+      "isSystem": false,
+      "initDataType": "none",
+      "initData": "",
+      "events": [],
+      "buttons": [],
+      "store": {
+        "background": {
+          "light": "#F4F6F8",
+          "dark": "#23272C"
+        },
+        "screenshots": [
+          "resources/store/screenshots/screen_1.png"
+        ],
+        "icons": {
+          "light": "resources/store/icons",
+          "dark": "resources/store/icons"
+        },
+        "categories": [
+          "specAbilities"
+        ]
+      },
+      "type": "panelRight"
+    }
+  ]
+}
