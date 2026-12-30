@@ -1,0 +1,81 @@
+{
+  "name": "rubber",
+  "nameLocale": {
+    "pt-BR": "rubber",
+    "en": "rubber",
+    "es": "rubber"
+  },
+  "guid": "asc.{3F7B9E52-1C4D-4A86-A0E3-9D5B2C7F1A64}",
+  "version": "2.0.0",
+  "minVersion": "8.2.0",
+  "offered": "rubber",
+  "baseUrl": "",
+  "variations": [
+    {
+      "description": "Runs in the background and turns LaTeX notation found in the document into native, editable equations automatically — including text pasted or typed later.",
+      "descriptionLocale": {
+        "pt-BR": "Roda em segundo plano e transforma automaticamente a notação LaTeX do documento em equações nativas editáveis — inclusive o que for colado ou digitado depois.",
+        "en": "Runs in the background and turns LaTeX notation found in the document into native, editable equations automatically — including text pasted or typed later.",
+        "es": "Se ejecuta en segundo plano y convierte automáticamente la notación LaTeX del documento en ecuaciones nativas editables, incluido lo que se pegue o escriba después."
+      },
+      "url": "index.html",
+      "type": "system",
+      "isSystem": true,
+      "isVisual": false,
+      "isViewer": false,
+      "EditorsSupport": [
+        "word"
+      ],
+      "isModal": false,
+      "isInsideMode": false,
+      "initDataType": "none",
+      "initData": "",
+      "events": [
+        "onDocumentContentReady"
+      ],
+      "buttons": [],
+      "icons": [
+        "resources/light/icon.png",
+        "resources/light/icon@2x.png"
+      ],
+      "icons2": [
+        {
+          "style": "light",
+          "100%": {
+            "normal": "resources/light/icon.png"
+          },
+          "125%": {
+            "normal": "resources/light/icon@1.25x.png"
+          },
+          "150%": {
+            "normal": "resources/light/icon@1.5x.png"
+          },
+          "175%": {
+            "normal": "resources/light/icon@1.75x.png"
+          },
+          "200%": {
+            "normal": "resources/light/icon@2x.png"
+          }
+        },
+        {
+          "style": "dark",
+          "100%": {
+            "normal": "resources/dark/icon.png"
+          },
+          "125%": {
+            "normal": "resources/dark/icon@1.25x.png"
+          },
+          "150%": {
+            "normal": "resources/dark/icon@1.5x.png"
+          },
+          "175%": {
+            "normal": "resources/dark/icon@1.75x.png"
+          },
+          "200%": {
+            "normal": "resources/dark/icon@2x.png"
+          }
+        }
+      ]
+    }
+  ]
+}
